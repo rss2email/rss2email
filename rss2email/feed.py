@@ -886,7 +886,7 @@ class Feed (object):
                     lines.append(
                         '<p><img src="{}" /></p>'.format(_saxutils.escape(enclosure.src)))
             for elink in getattr(entry, 'links', []):
-                if elink.get('rel', None) == 'via' and elink.get('href', None):
+                if elink.get('rel', None) == 'via' and 'href' in elink:
                     url = elink['href']
                     title = elink.get('title', url)
                     lines.append('<p>Via <a href="{}">{}</a></p>'.format(
@@ -916,7 +916,7 @@ class Feed (object):
                 if getattr(enclosure, 'src', None):
                     lines.append('Enclosure: {}'.format(enclosure.src))
             for elink in getattr(entry, 'links', []):
-                if elink.get('rel', None) == 'via' and elink.get('href', None):
+                if elink.get('rel', None) == 'via' and 'href' in elink:
                     url = elink['href']
                     title = elink.get('title', url)
                     lines.append('Via: {} {}'.format(title, url))
