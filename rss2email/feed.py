@@ -540,6 +540,8 @@ class Feed (object):
         keys = {k for k, v in extra_headers.items() if v is None}
         for key in keys:
             extra_headers.pop(key)
+        for key, value in extra_headers.items():
+            extra_headers[key] = _util.single_line(value)
         if self.bonus_header:
             for header in self.bonus_header.splitlines():
                 if ':' in header:
@@ -679,8 +681,7 @@ class Feed (object):
         if 'name' in feed.get('publisher_detail', []):
             data['publisher'] = feed.publisher_detail.name
         name = self.name_format.format(**data)
-        name = name.replace('\n', ' ').strip()
-        return _html.unescape(name)
+        return _util.single_line(_html.unescape(name)).strip()
 
     def _get_entry_subject(self, entry):
         data = {
@@ -690,7 +691,7 @@ class Feed (object):
             'feed-title': self._get_entry_title(entry),
             }
         name = self.subject_format.format(**data)
-        return _html.unescape(name)
+        return _util.single_line(_html.unescape(name))
 
     def _validate_email(self, email, default=None):
         """Do a basic quality check on email address
@@ -708,9 +709,23 @@ class Feed (object):
         'default@example.com'
         >>> f._validate_email('invalid', 'default@example.com')
         'default@example.com'
+
+        Non-ASCII addresses and line breaks can't be used in a From header:
+
+        >>> f._validate_email('jos\u00e9@example.com', 'default@example.com')
+        'default@example.com'
+        >>> f._validate_email('a@example.com\\nBcc: b', 'default@example.com')
+        'default@example.com'
         """
         parts = email.split('@')
-        if len(parts) != 2 or '' in parts:
+        try:
+            email.encode('ascii')
+        except UnicodeEncodeError:
+            valid = False
+        else:
+            valid = (len(parts) == 2 and '' not in parts and
+                     len(email.splitlines()) == 1)
+        if not valid:
             if default is None:
                 return self.from_email
             return default
@@ -871,7 +886,7 @@ class Feed (object):
                     lines.append(
                         '<p><img src="{}" /></p>'.format(_saxutils.escape(enclosure.src)))
             for elink in getattr(entry, 'links', []):
-                if elink.get('rel', None) == 'via':
+                if elink.get('rel', None) == 'via' and elink.get('href', None):
                     url = elink['href']
                     title = elink.get('title', url)
                     lines.append('<p>Via <a href="{}">{}</a></p>'.format(
@@ -901,7 +916,7 @@ class Feed (object):
                 if getattr(enclosure, 'src', None):
                     lines.append('Enclosure: {}'.format(enclosure.src))
             for elink in getattr(entry, 'links', []):
-                if elink.get('rel', None) == 'via':
+                if elink.get('rel', None) == 'via' and elink.get('href', None):
                     url = elink['href']
                     title = elink.get('title', url)
                     lines.append('Via: {} {}'.format(title, url))
