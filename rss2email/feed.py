@@ -860,7 +860,7 @@ class Feed (object):
                     '<body dir="auto">',
                     '<div class="entry" id="entry">',
                     '<h1 class="header"><a href="{}">{}</a></h1>'.format(
-                        _saxutils.escape(link) if link else '',
+                        _util.html_url(link) if link else '',
                         _saxutils.escape(subject)),
                     '<div class="body" id="body">',
                     ])
@@ -872,25 +872,27 @@ class Feed (object):
             lines.append('<div class="footer">')
             if link:
                 lines.append(
-                    '<p>URL: <a href="{0}">{0}</a></p>'.format(
-                        _saxutils.escape(link)))
+                    '<p>URL: <a href="{}">{}</a></p>'.format(
+                        _util.html_url(link), _saxutils.escape(link)))
             for enclosure in getattr(entry, 'enclosures', []):
                 if getattr(enclosure, 'url', None):
                     lines.append(
-                        '<p>Enclosure: <a href="{0}">{0}</a></p>'.format(
+                        '<p>Enclosure: <a href="{}">{}</a></p>'.format(
+                            _util.html_url(enclosure.url),
                             _saxutils.escape(enclosure.url)))
                 if getattr(enclosure, 'src', None):
                     lines.append(
-                        '<p>Enclosure: <a href="{0}">{0}</a></p>'.format(
+                        '<p>Enclosure: <a href="{}">{}</a></p>'.format(
+                            _util.html_url(enclosure.src),
                             _saxutils.escape(enclosure.src)))
                     lines.append(
-                        '<p><img src="{}" /></p>'.format(_saxutils.escape(enclosure.src)))
+                        '<p><img src="{}" /></p>'.format(_util.html_url(enclosure.src)))
             for elink in getattr(entry, 'links', []):
                 if elink.get('rel', None) == 'via' and 'href' in elink:
                     url = elink['href']
                     title = elink.get('title', url)
                     lines.append('<p>Via <a href="{}">{}</a></p>'.format(
-                            _saxutils.escape(url), _saxutils.escape(title)))
+                            _util.html_url(url), _saxutils.escape(title)))
             lines.extend([
                     '</div>',  # /footer
                     '</div>',  # /entry
