@@ -83,6 +83,17 @@ class TimeLimitedFunction (_threading.Thread):
         return self.result
 
 
+def single_line(string):
+    r"""Replace line breaks with spaces, so `string` is safe in a header
+
+    >>> single_line('no line breaks')
+    'no line breaks'
+    >>> single_line('one\r\ntwo\rthree\nfour')
+    'one two three four'
+    """
+    return ' '.join(string.splitlines())
+
+
 def import_name(obj):
     """Return the full import name for a Python object
 

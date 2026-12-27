@@ -97,6 +97,10 @@ def run(feeds, args):
                     feed.run(send=args.send, clean=args.clean)
                 except _error.RSS2EmailError as e:
                     e.log()
+                except Exception:
+                    # Don't let one broken feed block all the others.
+                    _LOG.exception(
+                        'unexpected error while processing {}'.format(feed))
                 last_server = current_server
     finally:
         feeds.save_feeds()

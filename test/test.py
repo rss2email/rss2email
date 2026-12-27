@@ -4,6 +4,7 @@
 """
 
 import difflib as _difflib
+import email
 import glob as _glob
 import io as _io
 import os as _os
@@ -12,6 +13,7 @@ import re as _re
 import multiprocessing
 import subprocess
 import unittest
+import unittest.mock
 import mailbox
 import http.server
 import time
@@ -30,6 +32,7 @@ test_dir = str(Path(__file__).absolute().parent.joinpath("data"))
 
 # Ensure we import the local (not system-wide) rss2email module
 sys.path.insert(0, _os.path.dirname(r2e_path))
+import feedparser
 import rss2email as _rss2email
 import rss2email.command as _rss2email_command
 import rss2email.config as _rss2email_config
@@ -523,6 +526,92 @@ class TestFeedConfig(unittest.TestCase):
         with ExecContext(cfg) as ctx:
             p = ctx.call("run", "--no-send")
         self.assertNotIn('[DEBUG]', p.stderr)
+
+
+class TestBrokenFeeds(unittest.TestCase):
+    "Malformed feeds don't crash, or affect other feeds"
+    entry = """<feed xmlns="http://www.w3.org/2005/Atom">
+        <title>feed{feed_title}</title>
+        <entry>
+          <id>id{id}</id>
+          <title>title{title}</title>
+          <link href="http://example.com/{link}"/>
+          <category term="tag{tag}"/>
+          <author><name>name{name}</name><email>{email}</email></author>
+          <summary>content</summary>
+          {extra}
+        </entry></feed>"""
+
+    def process(self, html_mail=False, **fields):
+        "Return the message generated for an entry containing `fields`"
+        values = dict.fromkeys(
+            ['feed_title', 'id', 'title', 'link', 'tag', 'name', 'extra'], '')
+        values['email'] = 'author@example.com'
+        values.update(fields)
+        feed = _rss2email_feed.Feed(
+            name='test', url='http://example.com/feed', to='a@example.com')
+        feed.html_mail = html_mail
+        parsed = feedparser.parse(
+            _io.BytesIO(self.entry.format(**values).encode('utf-8')))
+        (_, _, _, message), = feed._process(parsed)
+        return email.message_from_bytes(_rss2email_email._flatten(message))
+
+    def test_line_breaks_in_headers(self):
+        "Line breaks can't break, or add, headers"
+        # &amp;#10; is unescaped to a line break after the feed is parsed
+        for line_break in ['&#10;', '&#13;', '&#13;&#10;', '&amp;#10;']:
+            for field in ['feed_title', 'id', 'title', 'link', 'tag', 'name',
+                          'email']:
+                with self.subTest(field=field, line_break=line_break):
+                    value = line_break + 'Bcc: evil'
+                    if field == 'email':
+                        value = 'author@example.com' + value
+                    message = self.process(**{field: value})
+                    self.assertIsNone(message['Bcc'])
+                    self.assertIn('content', message.get_payload())
+
+    def test_non_ascii_author_email(self):
+        "Fall back to the default address"
+        message = self.process(email='jos\u00e9@example.com')
+        self.assertIn('<user@rss2email.invalid>', message['From'])
+
+    def test_via_link_without_href(self):
+        "Skip `via` links that have no URL"
+        for html_mail in [False, True]:
+            with self.subTest(html_mail=html_mail):
+                message = self.process(
+                    html_mail=html_mail, extra='<link rel="via"/>')
+                self.assertNotIn('Via', message.get_payload())
+
+    def test_unexpected_error_does_not_stop_run(self):
+        "Feeds after one with an unexpected error are still processed"
+        cfg = """[DEFAULT]
+        to = example@example.com
+        [feed.bad]
+        url = http://bad.invalid/
+        [feed.good]
+        url = http://good.invalid/
+        """
+        processed = []
+        def run(feed, send=True, clean=False):
+            processed.append(feed.name)
+            if feed.name == 'bad':
+                raise KeyError('unexpected')
+
+        # Use a copy, so other tests don't see these feeds in the global config
+        config = _rss2email_config.Config()
+        config.read_dict(_rss2email_config.CONFIG)
+        with ExecContext(cfg) as ctx:
+            feeds = _rss2email_feeds.Feeds(
+                datafile_path=str(ctx.data_path),
+                configfiles=[str(ctx.cfg_path)], config=config)
+            feeds.load()
+            args = unittest.mock.Mock(index=[], send=False, clean=False)
+            with unittest.mock.patch.object(_rss2email_feed.Feed, 'run', run):
+                with self.assertLogs(_rss2email.LOG, 'ERROR') as logs:
+                    _rss2email_command.run(feeds, args)
+        self.assertEqual(processed, ['bad', 'good'])
+        self.assertIn('bad', logs.output[0])
 
 
 class TestOPML(unittest.TestCase):
