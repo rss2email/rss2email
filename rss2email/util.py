@@ -24,8 +24,10 @@
 """
 
 import importlib as _importlib
+import re as _re
 import sys as _sys
 import threading as _threading
+import xml.sax.saxutils as _saxutils
 
 from . import error as _error
 
@@ -92,6 +94,30 @@ def single_line(string):
     'one two three four'
     """
     return ' '.join(string.splitlines())
+
+
+# URLs with these schemes can run scripts when opened
+_UNSAFE_URL_REGEXP = _re.compile('(javascript|vbscript|data):', _re.IGNORECASE)
+
+def html_url(url):
+    r"""Escape a URL for use in a double-quoted HTML attribute
+
+    >>> html_url('http://example.com/?a=1&b=2')
+    'http://example.com/?a=1&amp;b=2'
+    >>> html_url('http://example.com/" onclick="alert(1)')
+    'http://example.com/&quot; onclick=&quot;alert(1)'
+
+    Return an empty string for URLs that can run scripts.  Browsers
+    ignore some whitespace and control characters, so we do too:
+
+    >>> html_url('javascript:alert(1)')
+    ''
+    >>> html_url(' Java\nScript:alert(1)')
+    ''
+    """
+    if _UNSAFE_URL_REGEXP.match(_re.sub(r'[\x00-\x20]', '', url)):
+        return ''
+    return _saxutils.escape(url, {'"': '&quot;'})
 
 
 def import_name(obj):

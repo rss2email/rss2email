@@ -2,6 +2,7 @@ UNRELEASED
     * Support sending mail via LMTP
     * Fix one broken feed stopping all the feeds after it from being processed
     * Fix crashes on line breaks in entry headers, non-ASCII author email addresses, and `via` links without a URL
+    * Fix feeds being able to inject HTML attributes and script URLs through links in `html-mail` messages
 
 v3.14 (2022-08-26)
     * New `digest-type` configuration adds optional more widely supported `multipart/mixed` format

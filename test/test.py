@@ -5,6 +5,7 @@
 
 import difflib as _difflib
 import email
+import html.parser
 import glob as _glob
 import io as _io
 import os as _os
@@ -612,6 +613,63 @@ class TestBrokenFeeds(unittest.TestCase):
                     _rss2email_command.run(feeds, args)
         self.assertEqual(processed, ['bad', 'good'])
         self.assertIn('bad', logs.output[0])
+
+
+class TestHTMLLinks(unittest.TestCase):
+    "Links in HTML messages are safe"
+    entry = """<feed xmlns="http://www.w3.org/2005/Atom">
+        <title>feed</title>
+        <entry>
+          <id>1</id>
+          <title>title</title>
+          <link href="{url}"/>
+          <link rel="enclosure" href="{url}" src="{url}"/>
+          <link rel="via" href="{url}"/>
+          <summary>content</summary>
+        </entry></feed>"""
+
+    def get_attributes(self, url):
+        "Return the attributes of all links and images in the message"
+        feed = _rss2email_feed.Feed(
+            name='test', url='http://example.com/feed', to='a@example.com')
+        feed.html_mail = True
+        parsed = feedparser.parse(
+            _io.BytesIO(self.entry.format(url=url).encode('utf-8')))
+        (_, _, _, message), = feed._process(parsed)
+
+        attributes = []
+        class Parser(html.parser.HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                if tag in ('a', 'img'):
+                    attributes.append(attrs)
+        Parser().feed(message.get_payload(decode=True).decode('utf-8'))
+        # title, URL, enclosure URL, enclosure src (link and image), via
+        self.assertEqual(len(attributes), 6)
+        return attributes
+
+    def check(self, url, expected):
+        for attrs in self.get_attributes(url):
+            self.assertEqual(len(attrs), 1, attrs)
+            self.assertIn(attrs[0][0], ('href', 'src'))
+            self.assertEqual(attrs[0][1], expected)
+
+    def test_safe_url(self):
+        "Ordinary URLs are unchanged"
+        self.check('http://example.com/?a=1&amp;b=2',
+                   'http://example.com/?a=1&b=2')
+
+    def test_quotes(self):
+        "Quotes can't add attributes"
+        self.check('http://example.com/&quot; onclick=&quot;alert(1)',
+                   'http://example.com/" onclick="alert(1)')
+
+    def test_script_urls(self):
+        "URLs that can run scripts are removed"
+        for url in ['javascript:alert(1)', ' JavaScript:alert(1)',
+                    'java&#10;script:alert(1)', 'java&#9;script:alert(1)',
+                    'vbscript:x', 'data:text/html,x']:
+            with self.subTest(url=url):
+                self.check(url, '')
 
 
 class TestOPML(unittest.TestCase):
