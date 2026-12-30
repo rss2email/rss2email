@@ -699,6 +699,22 @@ class TestOPML(unittest.TestCase):
             read_content = ctx.opml_path.read_bytes()
             self.assertEqual(self.opml_content, read_content)
 
+    def test_opml_skip_paused(self):
+        with ExecContext(self.cfg) as ctx:
+            ctx.call("add", self.feed_name, self.feed_url).check_returncode()
+            ctx.call("add", "paused",
+                     "https://example.com/paused").check_returncode()
+            ctx.call("pause", "paused").check_returncode()
+
+            result = ctx.call("opmlexport", "--skip-paused")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, self.opml_content.decode())
+
+            # Skipping a feed must not change subsequent default exports.
+            ctx.call("opmlexport", str(ctx.opml_path)).check_returncode()
+            self.assertIn(b'xmlUrl="https://example.com/paused"',
+                          ctx.opml_path.read_bytes())
+
     def test_opml_export_without_arg(self):
         with ExecContext(self.cfg) as ctx:
             # This is just a smoke test for now, it'd be better to check

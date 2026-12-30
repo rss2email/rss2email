@@ -118,8 +118,9 @@ Import new feeds from OPML.  \fI<path>\fR is the file from which the
 OPML data will be read.  If \fI<path>\fR is not given \fBr2e\fR reads
 the data from stdin.
 .TP
-.B opmlexport \fR[\fI<path>\fR]
-Export all feeds to OPML.  \fI<path>\fR is the file to which the OPML
+.B opmlexport \fR[\fB\-\-skip\-paused\fR] [\fI<path>\fR]
+Export all feeds to OPML.  Use \fB\-\-skip\-paused\fR to omit paused feeds.
+\fI<path>\fR is the file to which the OPML
 data will be written.  If \fI<path>\fR is not given \fBr2e\fR writes
 the data to stdout.
 .SH "CONFIGURATION"

@@ -203,6 +203,8 @@ def opmlexport(feeds, args):
         b'</head>\n'
         b'<body>\n')
     for feed in feeds:
+        if args.skip_paused and not feed.active:
+            continue
         if not feed.url:
             _LOG.debug('dropping {}'.format(feed))
             continue
