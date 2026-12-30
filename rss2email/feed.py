@@ -465,7 +465,9 @@ class Feed (object):
         elif isinstance(exc, KeyboardInterrupt):
             raise exc
         elif isinstance(exc, _sax.SAXParseException):
-            _LOG.error('sax parsing error: {}: {}'.format(exc, self))
+            # feedparser can recover entries with its loose parser.
+            log = _LOG.warning if version and parsed.entries else _LOG.error
+            log('sax parsing error: {}: {}'.format(exc, self))
             warned = True
         elif (parsed.bozo and
               isinstance(exc, _feedparser.CharacterEncodingOverride)):
