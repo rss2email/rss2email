@@ -71,6 +71,7 @@ __r2e_feeds(){
 _r2e_opmlexport(){
   _arguments \
     "${common_option_help[@]}" \
+    '--skip-paused[omit paused feeds from the export]' \
     '1: :_files -g "*.opml"'
 }
 (( $+functions[_r2e_opmlimport] )) ||

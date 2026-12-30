@@ -161,6 +161,9 @@ def run(*args, **kwargs):
         'opmlexport', help=_command.opmlexport.__doc__.splitlines()[0])
     opmlexport_parser.set_defaults(func=_command.opmlexport)
     opmlexport_parser.add_argument(
+        '--skip-paused', action='store_true',
+        help='omit paused feeds from the export')
+    opmlexport_parser.add_argument(
         'file', metavar='PATH', nargs='?',
         help='path for exported OPML (defaults to stdout)')
 
