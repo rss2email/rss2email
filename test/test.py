@@ -557,6 +557,28 @@ class TestBrokenFeeds(unittest.TestCase):
         (_, _, _, message), = feed._process(parsed)
         return email.message_from_bytes(_rss2email_email._flatten(message))
 
+    def test_recovered_xml_error_is_a_warning(self):
+        # Leading whitespace before the XML declaration forces loose parsing.
+        xml = (b'\n<?xml version="1.0"?>'
+               b'<feed xmlns="http://www.w3.org/2005/Atom">'
+               b'<entry><title>Recovered</title></entry></feed>')
+        parsed = feedparser.parse(_io.BytesIO(xml))
+        self.assertEqual(len(parsed.entries), 1)
+        feed = _rss2email_feed.Feed(name='test')
+        with self.assertLogs(_rss2email.LOG, 'WARNING') as logs:
+            feed._check_for_errors(parsed)
+        self.assertIn('sax parsing error', logs.output[-1])
+        self.assertEqual(logs.records[-1].levelname, 'WARNING')
+
+    def test_xml_error_without_entries_is_an_error(self):
+        xml = b'<feed xmlns="http://www.w3.org/2005/Atom"><bad></feed>'
+        parsed = feedparser.parse(_io.BytesIO(xml))
+        self.assertFalse(parsed.entries)
+        feed = _rss2email_feed.Feed(name='test')
+        with self.assertLogs(_rss2email.LOG, 'ERROR') as logs:
+            feed._check_for_errors(parsed)
+        self.assertIn('sax parsing error', logs.output[-1])
+
     def test_line_breaks_in_headers(self):
         "Line breaks can't break, or add, headers"
         # &amp;#10; is unescaped to a line break after the feed is parsed
